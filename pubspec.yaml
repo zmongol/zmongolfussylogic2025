@@ -1,21 +1,24 @@
 name: ime_mongol_package
-description: A new Flutter package project.
-version: 0.0.1
-homepage:
+description: A Flutter package for Mongolian autocomplete with fuzzy matching using BK-Tree algorithm.
+version: 0.1.0
+homepage: https://github.com/zmongol/zmongol-fuzzylogic
 
 environment:
-  sdk: ">=2.12.0 <3.0.0"
-  flutter: ">=1.17.0"
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
 
 dependencies:
-  async_task: ^1.0.11
   flutter:
     sdk: flutter
-  sqflite: ^2.0.0+3
+  sqflite: ^2.4.1
+  logger: ^2.5.0
+  mongol: ^9.0.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  sqflite_common_ffi: ^2.3.0
+  path: ^1.9.0
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

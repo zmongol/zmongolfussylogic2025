@@ -11,6 +11,10 @@ class SuggestWord implements MountObject {
   double _levenshteinScore = 0;
   double _score = 0;
 
+  // Skeleton matching support for vowel-skipping
+  bool isSkeletonMatch = false;
+  double skeletonSimilarity = 0.0;
+
   SuggestWord(this.str, this.length, this.frequency, this.levenshteinD);
 
   double get jaroWinklerScore => this._jaroWinklerScore;

@@ -1,30 +1,84 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility that Flutter provides. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:example/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(MyApp());
+  group('Widget Tests', () {
+    testWidgets('App displays title correctly', (WidgetTester tester) async {
+      await tester.pumpWidget(const MyApp());
+      await tester.pump();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+      expect(find.text('Mongol Autocomplete Demo'), findsOneWidget);
+    });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    testWidgets('Shows loading indicator during initialization', (WidgetTester tester) async {
+      await tester.pumpWidget(const MyApp());
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsWidgets);
+    });
+
+    testWidgets('Benchmark button is present', (WidgetTester tester) async {
+      await tester.pumpWidget(const MyApp());
+      await tester.pump();
+
+      expect(find.text('Benchmark'), findsOneWidget);
+      expect(find.byIcon(Icons.speed), findsOneWidget);
+    });
+
+    testWidgets('TextField is present with correct label', (WidgetTester tester) async {
+      await tester.pumpWidget(const MyApp());
+
+      // Wait for initialization
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+
+      expect(find.byType(TextField), findsOneWidget);
+      expect(find.text('Enter Latin text'), findsOneWidget);
+    });
+
+    testWidgets('Generate button is present', (WidgetTester tester) async {
+      await tester.pumpWidget(const MyApp());
+
+      // Wait for initialization
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+
+      expect(find.text('Generate'), findsOneWidget);
+      expect(find.byIcon(Icons.search), findsOneWidget);
+    });
+
+    testWidgets('Empty state message is shown initially', (WidgetTester tester) async {
+      await tester.pumpWidget(const MyApp());
+
+      // Wait for initialization
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+
+      expect(
+        find.text('No suggestions yet. Enter text and press Generate.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('User can enter text in TextField', (WidgetTester tester) async {
+      await tester.pumpWidget(const MyApp());
+
+      // Wait for initialization
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+
+      final textField = find.byType(TextField);
+      expect(textField, findsOneWidget);
+
+      await tester.enterText(textField, 'test');
+      await tester.pump();
+
+      expect(find.text('test'), findsOneWidget);
+    });
+
+    testWidgets('Card shows suggestion count', (WidgetTester tester) async {
+      await tester.pumpWidget(const MyApp());
+
+      // Wait for initialization
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+
+      expect(find.textContaining('Suggestions:'), findsOneWidget);
+    });
   });
 }

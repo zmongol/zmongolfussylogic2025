@@ -1,67 +1,48 @@
 import 'package:flutter/material.dart';
-import 'package:ime_mongol_package/mongol_autocomplete_service.dart';
+import 'package:provider/provider.dart';
 import 'package:mongol/mongol.dart';
+import 'package:ime_mongol_package/model/suggest_word.dart';
+import 'autocomplete_provider.dart';
 
 void main() {
-  runApp(MyApp());
+  runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {
-  // This widget is the root of your application.
+  const MyApp({super.key});
+
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // Try running your application with "flutter run". You'll see the
-        // application has a blue toolbar. Then, without quitting the app, try
-        // changing the primarySwatch below to Colors.green and then invoke
-        // "hot reload" (press "r" in the console where you ran "flutter run",
-        // or simply save your changes to "hot reload" in a Flutter IDE).
-        // Notice that the counter didn't reset back to zero; the application
-        // is not restarted.
-        primarySwatch: Colors.blue,
+    return ChangeNotifierProvider(
+      create: (_) => AutocompleteProvider()..initialize(),
+      child: MaterialApp(
+        title: 'Mongol Autocomplete Demo',
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
+          useMaterial3: true,
+        ),
+        home: const MyHomePage(title: 'Mongol Autocomplete Demo'),
       ),
-      home: MyHomePage(title: 'Mongol Autocomplete Demo'),
     );
   }
 }
 
 class MyHomePage extends StatefulWidget {
-  MyHomePage({Key? key, required this.title}) : super(key: key);
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
+  const MyHomePage({super.key, required this.title});
 
   final String title;
 
   @override
-  _MyHomePageState createState() => _MyHomePageState();
+  State<MyHomePage> createState() => _MyHomePageState();
 }
 
 class _MyHomePageState extends State<MyHomePage> {
-  final _service = InputMethodService();
-  bool _isInitializing = true;
-  bool _isLoading = false;
-  List<String> _words = [];
-  final controller = TextEditingController();
+  final _controller = TextEditingController();
 
   @override
-  void initState() {
-    super.initState();
-
-    _service.initialize().then((value) {
-      _isInitializing = false;
-      setState(() {});
-    });
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
   @override
@@ -69,114 +50,247 @@ class _MyHomePageState extends State<MyHomePage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title),
+        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _benchmark,
-        icon: Icon(Icons.abc),
-        label: Text('Benchmark'),
+      floatingActionButton: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FloatingActionButton.extended(
+            heroTag: 'demo',
+            onPressed: () {
+              _controller.clear();
+              context.read<AutocompleteProvider>().runPerLetterDemo('monggol');
+            },
+            icon: const Icon(Icons.play_arrow),
+            label: const Text('Demo'),
+          ),
+          const SizedBox(height: 8),
+          FloatingActionButton.extended(
+            heroTag: 'benchmark',
+            onPressed: () {
+              context.read<AutocompleteProvider>().runBenchmark();
+            },
+            icon: const Icon(Icons.speed),
+            label: const Text('Benchmark'),
+          ),
+        ],
       ),
-      body: Container(
-        alignment: Alignment.center,
-        padding: const EdgeInsets.all(24.0),
-        child: _isInitializing
-            ? CircularProgressIndicator()
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: Consumer<AutocompleteProvider>(
+        builder: (context, provider, child) {
+          if (provider.isInitializing) {
+            return const Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: controller,
-                        ),
-                      ),
-                      ElevatedButton(
-                        onPressed: () =>
-                            _isLoading ? null : _suggestWords(controller.text),
-                        child: _isLoading
-                            ? CircularProgressIndicator(color: Colors.white)
-                            : Text('generate'),
-                      ),
-                    ],
-                  ),
-                  SizedBox(
-                    height: 12.0,
-                  ),
-                  Text('count: ${_words.length}'),
-                  SizedBox(
-                    height: 12.0,
-                  ),
-                  Expanded(
-                    child: _buildWrappedWords(),
-                  ),
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
+                  Text('Initializing autocomplete service...'),
                 ],
               ),
-      ),
-    );
-  }
+            );
+          }
 
-  Widget _buildWrappedWords() {
-    return SingleChildScrollView(
-      child: Wrap(
-        runSpacing: 16,
-        children: _words
-            .map((str) => MongolText(
-                  str,
-                  style: TextStyle(
-                    fontFamily: 'z52haratig',
-                    fontSize: 24,
+          return Container(
+            alignment: Alignment.center,
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _controller,
+                        decoration: const InputDecoration(
+                          labelText: 'Enter Latin text',
+                          border: OutlineInputBorder(),
+                          hintText: 'Type to search with auto-suggestions',
+                        ),
+                        onChanged: (value) {
+                          // Use debounced search for real-time suggestions
+                          provider.getSuggestionsDebounced(value);
+                        },
+                        onSubmitted: (value) {
+                          // Immediate search on submit
+                          provider.getSuggestions(value);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton.icon(
+                      onPressed: provider.isLoading
+                          ? null
+                          : () => provider.getSuggestions(_controller.text),
+                      icon: provider.isLoading
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.search),
+                      label: const Text('Generate'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (_controller.text.isNotEmpty)
+                          Text(
+                            'Input: "${_controller.text}"',
+                            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Text(
+                              'Suggestions: ${provider.suggestions.length}',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            if (provider.isLoading) ...[
+                              const SizedBox(width: 8),
+                              const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ))
-            .toList(),
+                ),
+                const SizedBox(height: 16),
+                Expanded(
+                  child: _buildSuggestions(provider.suggestions),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
 
-  Widget _buildWordsList() {
-    return ListView.separated(
-      scrollDirection: Axis.horizontal,
-      itemBuilder: (_, index) {
-        var str = _words[index];
-        return MongolText(
-          str,
-          style: TextStyle(
-            fontFamily: 'z52haratig',
-            fontSize: 24,
-          ),
-        );
-      },
-      separatorBuilder: (_, index) => SizedBox(
-        width: 4.0,
-      ),
-      itemCount: _words.length,
-    );
-  }
-
-  void _benchmark() async {
-    var words = [
-      'bodogsan',
-      'ulaganbagator',
-      'hudelmuri',
-      'amerika',
-      'horcabagator',
-      'abogsan'
-    ];
-
-    for (var word in words) {
-      await _service.makeWord(word);
+  Widget _buildSuggestions(List<SuggestWord> suggestWords) {
+    if (suggestWords.isEmpty) {
+      return const Center(
+        child: Text('No suggestions yet. Enter text and press Generate.'),
+      );
     }
-  }
 
-  void _suggestWords(str) async {
-    setState(() {
-      _isLoading = true;
-    });
-
-    _service.makeWord(str).then((words) {
-      setState(() {
-        _words = words;
-        _isLoading = false;
-      });
-    });
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Logic explanation box
+          Container(
+            padding: const EdgeInsets.all(16),
+            margin: const EdgeInsets.only(bottom: 16),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: Theme.of(context).colorScheme.outline.withOpacity(0.2),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.info_outline,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Computer Reasoning Logic',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Suggestions are ranked by DATABASE FREQUENCY (higher = more common word).',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'The frequency number shows how often each word appears in the Mongolian language corpus. '
+                  'Words with higher frequency are ranked first because they are more commonly used in real text.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16.0),
+            child: Text(
+              'Showing ${suggestWords.length} suggestion${suggestWords.length > 1 ? 's' : ''}:',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+          Wrap(
+            spacing: 24,
+            runSpacing: 24,
+            children: suggestWords.asMap().entries.map((entry) {
+              final index = entry.key;
+              final suggestWord = entry.value;
+              return Column(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      '${index + 1}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).colorScheme.onPrimaryContainer,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  MongolText(
+                    suggestWord.str,
+                    style: const TextStyle(
+                      fontFamily: 'z52haratig',
+                      fontSize: 28,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Freq: ${suggestWord.frequency}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Theme.of(context).colorScheme.secondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
   }
 }

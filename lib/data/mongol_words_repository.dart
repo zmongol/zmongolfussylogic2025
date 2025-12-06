@@ -30,4 +30,15 @@ class MongolWordsRepository {
         [frequency]);
     return list[0]['maxLength'];
   }
+
+  /// Query a single word by its string to get its frequency
+  Future<WordEntity?> queryWordByString(String word) async {
+    List<Map<String, dynamic>> list = await _getDb().rawQuery(
+        'SELECT * FROM word WHERE str = ? LIMIT 1',
+        [word]);
+    if (list.isEmpty) {
+      return null;
+    }
+    return WordEntity.fromMap(list[0]);
+  }
 }

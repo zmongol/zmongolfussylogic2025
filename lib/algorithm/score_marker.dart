@@ -9,6 +9,10 @@ class ScoreMarker {
 
   static const jaroWinklerThreshold = 1;
 
+  // Minimum score to include a suggestion (lower = more permissive)
+  // Relaxed to 0.5 for true fuzzy matching (allows more typos/variations)
+  static const minJaroWinklerScore = 0.5;
+
   final List<SuggestWord> suggestWordList = <SuggestWord>[];
 
   final jaroWinklerDistance = new JaroWinklerDistance();
@@ -50,6 +54,10 @@ class ScoreMarker {
         _computeLevenshteinScore(str.length, 0, maxLength) *
             levenshteinThreshold;
 
+    // Add skeleton matching bonus to max score
+    const skeletonBonusThreshold = 0.3;
+    maxScore += skeletonBonusThreshold;
+
     // suggestWordList.where((element) => );
     // Filter words by jaroWinkler score
 
@@ -58,13 +66,27 @@ class ScoreMarker {
           _computeLevenshteinScore(sw.length, sw.levenshteinD, maxLength);
       sw.jaroWinklerScore = jaroWinklerDistance.getDistance(str, sw.str);
 
-      if (sw.jaroWinklerScore < 1) {
+      // Relax filter for skeleton matches (they may have lower Jaro-Winkler)
+      // since vowels are skipped, e.g., "mgl" vs "monggol"
+      final effectiveMinScore = sw.isSkeletonMatch
+          ? minJaroWinklerScore * 0.6  // 40% more lenient for skeleton matches
+          : minJaroWinklerScore;
+
+      // Filter by minimum Jaro-Winkler score (relaxed to allow more suggestions)
+      if (sw.jaroWinklerScore < effectiveMinScore) {
         return false;
       }
+
       sw.frequencyScore = (sw.frequency / maxFrequency);
       sw.score = sw.frequencyScore * frequencyThreshold +
           sw.jaroWinklerScore * jaroWinklerThreshold +
           sw.levenshteinScore * levenshteinThreshold;
+
+      // Add skeleton matching bonus
+      // This helps prioritize consonant-skeleton matches like "mgl" → "monggol"
+      if (sw.isSkeletonMatch) {
+        sw.score += sw.skeletonSimilarity * skeletonBonusThreshold;
+      }
 
       sw.score = sw.score / maxScore;
 

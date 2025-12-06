@@ -53,14 +53,14 @@ class KeyboardLayout {
     "x": [Letters.x],
     "t": [Letters.t],
     "d": [Letters.d],
-    "q": [Letters.q],
+    "q": [Letters.c],  // Swapped: q key now produces c sound
     "j": [Letters.j],
     "y": [Letters.y],
     "r": [Letters.r],
     "w": [Letters.w],
     "f": [Letters.f],
     "k": [Letters.k],
-    "c": [Letters.c],
+    "c": [Letters.q],  // Swapped: c key now produces q sound
     "z": [Letters.z],
     "H": [Letters.galig_h],
     "R": [Letters.galig_r],
